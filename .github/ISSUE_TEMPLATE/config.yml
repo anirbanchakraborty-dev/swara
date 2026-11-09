@@ -1,0 +1,5 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Questions, ideas and things you made
+    url: https://github.com/anirbanchakraborty-dev/swara/discussions
+    about: Ask how to do something with Swara, talk through an idea, or show a score or lesson you wrote.
