@@ -1,4 +1,12 @@
-# Swara
+<div align="center">
+
+<a href="https://dranirbanchakraborty.com/projects/swara/overview"><picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/anirbanchakraborty-dev/anirbanchakraborty-dev/output/repo-swara-banner-dark.svg"><img alt="Swara, LilyPond in Neovim. Beside the description, a small staff plays c, d, e and f in quarter notes, then holds g for a whole bar, under the latest release, the licence and the commit count." src="https://raw.githubusercontent.com/anirbanchakraborty-dev/anirbanchakraborty-dev/output/repo-swara-banner-light.svg" width="100%"></picture></a>
+
+[Overview](https://dranirbanchakraborty.com/projects/swara/overview) · [Installing](#installing) · [Commands](#commands) · [Speed](#speed) · [Grammar](https://github.com/anirbanchakraborty-dev/tree-sitter-lilypond) · [Homebrew tap](https://github.com/anirbanchakraborty-dev/homebrew-tap) · [Releases](https://github.com/anirbanchakraborty-dev/swara/releases)
+
+[![CI](https://github.com/anirbanchakraborty-dev/swara/actions/workflows/ci.yml/badge.svg)](https://github.com/anirbanchakraborty-dev/swara/actions/workflows/ci.yml)
+
+</div>
 
 Swara is a fast LilyPond toolkit for Neovim, built from the ground up. It has three parts: a new Tree-sitter grammar for LilyPond, a language server written in Rust that checks a score each time typing pauses, and a Neovim plugin that wires both in, opens the PDF in Skim, previews and plays a score, and creates guitar, piano and song lessons that print Indian sargam names and Bengali lyrics.
 
@@ -15,9 +23,33 @@ Opening a `.ly` or `.ily` file starts Swara's colours, folds and indent from its
 
 The instant checks come from Swara's own grammar, which does not yet read every corner of LilyPond. Of the 2,774 files in its test corpus that LilyPond accepts, 6 show a syntax error that LilyPond does not report. Three of them define new syntax while LilyPond runs them, which no grammar can know in advance, and three use rare forms inside `\with` blocks and override values. None of the 114 published scores from the Mutopia Project in that corpus shows one. Where the two disagree, LilyPond's own check, which runs once typing pauses, is the one to trust. [docs/bench/verdict.md](docs/bench/verdict.md) compares the grammar with the existing LilyPond grammar for Tree-sitter, which it beats on speed and on broken files but not yet on this count.
 
-LilyPond runs any Scheme code a file contains, and that code can run programs and change files as the user. So opening a file never runs LilyPond. The first run for a file comes only after typing in it, saving it or asking for a build, each a deliberate act on that file, the same as pressing compile. A downloaded piece opened only to read is never run, and the `auto_check` setting turns the check while typing off altogether.
+> [!IMPORTANT]
+> LilyPond runs any Scheme code a file contains, and that code can run programs and change files as the user. So opening a file never runs LilyPond. The first run for a file comes only after typing in it, saving it or asking for a build, each a deliberate act on that file, the same as pressing compile. A downloaded piece opened only to read is never run, and the `auto_check` setting turns the check while typing off altogether.
 
 The plugin adds the rest. It shows the score as an image inside the editor, plays it through FluidSynth, opens it in MuseScore for slower practice, and writes new lessons from templates. A guitar or piano lesson prints the sargam name of each note (Sa, Re, Ga and so on) under the staff, in Bengali, Devanagari or Latin letters, counted from any chosen Sa. A song lesson takes lyrics typed in English letters and prints them in Bengali script, with the words as typed in smaller type beneath them, or either line alone. The converter is a general engine, and Bengali is the one script it carries a table for so far.
+
+### How the parts fit
+
+The grammar and the language server ship together as one `swara` program. Neovim reads the grammar for colours, folds and indent, and sends every edit to the server, which answers from the same grammar at once and from LilyPond once typing pauses. A save builds the PDF and MIDI, and the plugin takes each build from there.
+
+```mermaid
+flowchart LR
+  buffer[".ly or .ily buffer in Neovim"]
+  subgraph program ["the swara program"]
+    grammar["Tree-sitter grammar"]
+    server["language server, in Rust"]
+  end
+  buffer -->|"colours, folds, indent"| grammar
+  buffer -->|"every edit"| server
+  grammar -->|"instant checks"| server
+  server -->|"once typing pauses"| check["LilyPond's own check"]
+  server -->|"on save"| build["PDF and MIDI"]
+  build --> plugin["Swara plugin in Neovim, in Lua"]
+  plugin -->|"open, then reload"| skim["Skim"]
+  plugin -->|"play"| fluid["FluidSynth"]
+  plugin -->|"practise slowly"| muse["MuseScore"]
+  plugin -->|"preview"| image["image in the editor"]
+```
 
 ## Requirements
 
@@ -56,11 +88,15 @@ On macOS and Linux, Homebrew can install the program instead, from [anirbanchakr
 brew install anirbanchakraborty-dev/tap/swara
 ```
 
-The plugin does not compare its own version with a `swara` it finds on `PATH`, so run `brew upgrade swara` after each plugin update to keep the two on the same release.
+> [!NOTE]
+> The plugin does not compare its own version with a `swara` it finds on `PATH`, so run `brew upgrade swara` after each plugin update to keep the two on the same release.
 
 ### With nvim-treesitter
 
 nvim-treesitter is not needed, because the plugin loads its grammar from the `swara` program. To have nvim-treesitter manage the grammar instead, for example to use it in other plugins, register it from [tree-sitter-lilypond](https://github.com/anirbanchakraborty-dev/tree-sitter-lilypond) in a `User TSUpdate` autocommand, as nvim-treesitter's `main` branch documents, and run `:TSInstall lilypond` once.
+
+<details>
+<summary>The autocommand</summary>
 
 ```lua
 vim.api.nvim_create_autocmd('User', { pattern = 'TSUpdate',
@@ -76,7 +112,12 @@ vim.api.nvim_create_autocmd('User', { pattern = 'TSUpdate',
 })
 ```
 
-Keep the revision at the grammar tag that matches the plugin's release, since Swara's queries are written for that grammar. A different LilyPond grammar installed under the name `lilypond` stops Swara's colours, and `:checkhealth swara` names the conflict.
+</details>
+
+Keep the revision at the grammar tag that matches the plugin's release, since Swara's queries are written for that grammar.
+
+> [!WARNING]
+> A different LilyPond grammar installed under the name `lilypond` stops Swara's colours, and `:checkhealth swara` names the conflict.
 
 ## Commands
 
@@ -121,11 +162,14 @@ Every setting goes in `opts` for lazy.nvim, or in `require('swara').setup({ ... 
 | `include_paths` | `{}` | More folders to search for `\include` files, after the file's own folder |
 | `release_base_url` | this repository's GitHub releases | Where the plugin downloads `swara` from |
 
-`:checkhealth swara` reports the `swara` program and where it came from, the grammar, LilyPond, the command cache, FluidSynth and the soundfont, MuseScore and, on macOS, whether Skim reloads a changed PDF by itself. Each thing that is missing or off comes with its fix. The check only reads. Where Skim's own reload is off, it shows the two `defaults write` commands that turn it on, and Swara has Skim reload the PDF after each build in the meantime.
+> [!TIP]
+> `:checkhealth swara` reports the `swara` program and where it came from, the grammar, LilyPond, the command cache, FluidSynth and the soundfont, MuseScore and, on macOS, whether Skim reloads a changed PDF by itself. Each thing that is missing or off comes with its fix. The check only reads. Where Skim's own reload is off, it shows the two `defaults write` commands that turn it on, and Swara has Skim reload the PDF after each build in the meantime.
 
 ## Speed
 
 Each target comes from the design, and every one was met with LilyPond 2.26.0 on the machine described in [docs/spikes/speed-basis.md](docs/spikes/speed-basis.md). [docs/bench/speed.md](docs/bench/speed.md) gives the fastest and slowest runs and how each figure is taken.
+
+<picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/anirbanchakraborty-dev/anirbanchakraborty-dev/output/repo-swara-speed-dark.svg"><img alt="Bar chart of each measurement's median as a share of its target. Every bar ends inside the dashed target line, and the LilyPond check comes closest, at 551 of 600 ms. The table below gives every figure." src="https://raw.githubusercontent.com/anirbanchakraborty-dev/anirbanchakraborty-dev/output/repo-swara-speed-light.svg" width="100%"></picture>
 
 | Measurement | Median | Target |
 | --- | --- | --- |
@@ -158,8 +202,16 @@ cargo test --workspace
 nvim --clean --headless -l tests/run.lua
 ```
 
+## Contributing
+
+Reports, suggestions and pull requests are all welcome, and the most useful report comes from using Swara on a real score. The issue forms ask for what a fix needs, such as the output of `:checkhealth swara` and the smallest `.ly` file that shows the problem, and [CONTRIBUTING.md](CONTRIBUTING.md) explains how to send a change.
+
 ## Licence
 
 Swara is released under the MIT licence, in [LICENSE](LICENSE).
 
 Two boundaries keep it that way. First, LilyPond's command descriptions, which completion and hover show, are GPL text, so Swara never ships them. The server reads them from the LilyPond installed on each machine the first time it needs them and keeps them in that user's cache folder. Second, no code, query, word list or description is copied from a GPL project, LilyPond, Frescobaldi, python-ly and nvim-lilypond-suite among them. The grammar, the queries and the test files were written from scratch for this project.
+
+<div align="center">
+<sub>Part of the Swara toolkit: <a href="https://github.com/anirbanchakraborty-dev/swara">swara</a> · <a href="https://github.com/anirbanchakraborty-dev/tree-sitter-lilypond">tree-sitter-lilypond</a> · <a href="https://github.com/anirbanchakraborty-dev/homebrew-tap">homebrew-tap</a></sub>
+</div>
